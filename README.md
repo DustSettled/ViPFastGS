@@ -1,51 +1,8 @@
-# ViPFast
+# ViPFastGS
 
-ViPFast is a dynamic 3D Gaussian Splatting project for reconstructing and rendering time-varying scenes. The codebase extends a canonical Gaussian representation with learned deformation fields, affine velocity fields, FastGS-guided densification/pruning, and optional MPM-based physics regularization.
+ViPFastGS is a dynamic 3D Gaussian Splatting project for reconstructing and rendering time-varying scenes. The codebase extends a canonical Gaussian representation with learned deformation fields, affine velocity fields, FastGS-guided densification/pruning, and optional MPM-based physics regularization.
 
 The main goal is to improve dynamic Gaussian training and rendering efficiency while keeping motion physically more plausible for dynamic objects and indoor dynamic scenes.
-
-## What This Project Solves
-
-Dynamic 3D Gaussian Splatting often faces three practical problems:
-
-- **Inefficient Gaussian growth**: standard gradient-only densification can create many low-value Gaussians, increasing rasterization and optimizer cost.
-- **Weak dynamic consistency**: learned deformation fields can fit training views but produce unstable or implausible motion, especially outside observed times.
-- **High training/rendering cost**: dense splat sets and broad rasterization footprints slow down training, rendering, and evaluation.
-
-ViPFast addresses these issues with:
-
-- **FastGS-guided densification and pruning**: high-gradient Gaussians are only cloned or split when they consistently contribute to high-error pixels across sampled views.
-- **FastGS rasterizer integration**: the custom rasterizer supports a footprint multiplier, metric-map driven per-Gaussian contribution counts, and optimized CUDA rendering/backward paths.
-- **Dynamic canonical Gaussian modeling**: each canonical Gaussian is deformed according to frame time through learned code, deformation, and velocity fields.
-- **12-DOF affine velocity field**: the default velocity model supports translation, rotation, stretching, and shearing, making it more expressive than a pure SE(3) field.
-- **MPM physics regularization**: optional material-aware physical losses regularize deformation through volume, boundary, and elastic-energy terms.
-
-## Method Overview
-
-At training time, the system maintains a canonical `GaussianModel` and predicts a dynamic state for each camera timestamp:
-
-```text
-canonical xyz
-    -> CodeField(xyz)
-    -> DeformNetwork(xyz, time, code)
-    -> VelocityField / AffineVelocityField
-    -> dynamic xyz, rotation, scale
-    -> FastGS Gaussian rasterizer
-    -> reconstruction loss + optional MPM loss
-```
-
-The training loop has two stages:
-
-1. **Warm-up stage**: train static Gaussians before enabling full dynamic deformation.
-2. **Dynamic stage**: predict time-dependent Gaussian states and optimize reconstruction, deformation, velocity, and optional MPM material regularization.
-
-During densification intervals, FastGS performs extra scoring passes on sampled cameras:
-
-1. Render a view normally.
-2. Build a high-error pixel mask from normalized per-pixel L1 error.
-3. Render again with `metric_map` enabled.
-4. Accumulate how often each Gaussian contributes to high-error pixels.
-5. Use this score to gate clone/split and prune low-value Gaussians.
 
 ## Repository Structure
 
@@ -70,31 +27,12 @@ During densification intervals, FastGS performs extra scoring passes on sampled 
 └── train.sh                             # Example training/evaluation commands
 ```
 
-## Requirements
-
-Recommended environment:
-
-- Linux
-- NVIDIA GPU with CUDA support
-- CUDA toolkit with `nvcc`
-- Conda or Miniconda
-- Python 3.10
-- PyTorch matching your CUDA version
-
-The CUDA extensions are required for practical training:
-
-- `diff-gaussian-rasterization_fastgs`
-- `simple-knn`
-- `fused-ssim`
-
-MPM support additionally requires `warp-lang`. If Warp is not installed, the code prints a warning and disables MPM integration.
-
 ## Environment Setup
 
 ### 1. Create Conda Environment
 
 ```bash
-conda create -n vipfast python=3.10 -y
+conda create -n vipfast python=3.10
 conda activate vipfast
 ```
 
@@ -142,22 +80,8 @@ Set `-s` or `--source_path` to the dataset root. Outputs are written to `-m` or 
 Basic command:
 
 ```bash
-bash train.sh
+bash train_eval.sh
 ```
-
-Useful training options:
-
-- `--iterations`: total training iterations. Default: `40000`.
-- `--warm_up`: static warm-up iterations. Default: `3000`.
-- `--max_time`: maximum normalized training time.
-- `--fastgs_mult`: rasterizer footprint multiplier.
-- `--fastgs_score_cameras`: number of sampled cameras for FastGS scoring.
-- `--fastgs_loss_thresh`: high-error pixel threshold for metric-map construction.
-- `--mpm_weight`: global MPM regularization weight.
-- `--mpm_elastic_weight`: relative elastic-energy weight.
-- `--mpm_grid_res`: MPM grid resolution.
-
-Example commands for dynamic object and indoor scenes are collected in `train.sh`.
 
 ## Rendering
 
